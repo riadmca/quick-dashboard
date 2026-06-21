@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quick Dashboard</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body data-view="display">
+    <div id="app" class="app">
+      <!-- DISPLAY view: compact centered dock, transparent desktop widget -->
+      <header class="dock" id="dock" data-tauri-drag-region>
+        <span class="dock__grip" data-tauri-drag-region title="اسحب للتحريك">⠿</span>
+        <button class="dockbtn" id="d-search-toggle" title="بحث">🔍</button>
+        <input id="d-search" class="dock__searchfield" type="text" placeholder="بحث…" />
+        <button class="dockbtn" id="d-edit" title="تخصيص اللوحة">✎</button>
+        <button class="dockbtn" id="d-settings" title="الإعدادات">⚙</button>
+        <button class="dockbtn" id="d-min" title="تصغير">─</button>
+        <button class="dockbtn dockbtn--danger" id="d-hide" title="إخفاء">✕</button>
+        <span class="dock__clock" id="clock" data-tauri-drag-region></span>
+        <span class="dock__hello hidden" id="greet-text"></span>
+      </header>
+
+      <!-- EDIT view: full customization title bar -->
+      <header class="titlebar" id="titlebar" data-tauri-drag-region>
+        <div class="titlebar__left" data-tauri-drag-region>
+          <div class="logo">◆</div>
+          <span class="titlebar__title" data-tauri-drag-region>تخصيص اللوحة</span>
+        </div>
+        <div class="searchwrap">
+          <input id="search" class="search" type="text" placeholder="ابحث عن أي شيء…" />
+        </div>
+        <div class="titlebar__right">
+          <button class="iconbtn" id="btn-settings" title="الإعدادات">⚙</button>
+          <button class="btn btn--primary" id="btn-done">تم ✓</button>
+        </div>
+      </header>
+
+      <!-- Shared content -->
+      <main class="content" id="content">
+        <div id="bento" class="boards"></div>
+        <div id="empty" class="empty hidden">
+          <div class="empty__icon">✦</div>
+          <h2>لوحتك فارغة</h2>
+          <p>اضغط «تخصيص» لإنشاء لوحة ثم أضف برامجك ومواقعك وبروفايلات Chrome — وتحكّم في حجم كل بلاطة.</p>
+          <button class="btn btn--primary" id="empty-add">＋ ابدأ التخصيص</button>
+        </div>
+      </main>
+
+      <!-- Bottom board tabs -->
+      <nav id="tabs" class="tabs hidden"></nav>
+    </div>
+
+    <!-- Item modal -->
+    <div class="modal hidden" id="item-modal">
+      <div class="modal__backdrop" data-close></div>
+      <div class="modal__card">
+        <div class="modal__head">
+          <h3 id="item-modal-title">إضافة عنصر</h3>
+          <button class="iconbtn" data-close>✕</button>
+        </div>
+        <div class="modal__body">
+          <label class="field">
+            <span>النوع</span>
+            <div class="segmented" id="type-seg">
+              <button data-type="app" class="seg active">برنامج</button>
+              <button data-type="url" class="seg">موقع</button>
+              <button data-type="chrome" class="seg">بروفايل Chrome</button>
+            </div>
+          </label>
+
+          <label class="field">
+            <span>الاسم</span>
+            <input id="f-name" type="text" placeholder="مثال: Visual Studio Code" />
+          </label>
+
+          <!-- app -->
+          <label class="field type-field type-app">
+            <span>مسار البرنامج</span>
+            <div class="row">
+              <input id="f-path" type="text" placeholder="C:\...\app.exe أو ملف اختصار" />
+              <button class="btn" id="browse-path">استعراض…</button>
+            </div>
+          </label>
+
+          <!-- url -->
+          <label class="field type-field type-url hidden">
+            <span>الرابط</span>
+            <input id="f-url" type="text" placeholder="https://example.com" />
+          </label>
+
+          <!-- chrome -->
+          <div class="type-field type-chrome hidden">
+            <label class="field">
+              <span>البروفايل</span>
+              <div class="row">
+                <select id="f-profile"></select>
+                <button class="btn" id="refresh-profiles" title="تحديث">⟳</button>
+              </div>
+            </label>
+            <label class="field">
+              <span>رابط يُفتح (اختياري)</span>
+              <input id="f-chrome-url" type="text" placeholder="https://… (اتركه فارغاً للصفحة الرئيسية)" />
+            </label>
+          </div>
+
+          <div class="field-grid">
+            <label class="field">
+              <span>الأيقونة</span>
+              <div class="row">
+                <input id="f-icon" type="text" placeholder="إيموجي أو حرف 🚀" maxlength="40" />
+                <button class="btn" id="browse-icon">صورة…</button>
+              </div>
+            </label>
+            <label class="field">
+              <span>اللون</span>
+              <input id="f-color" type="color" value="#7c5cff" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>اللوحة</span>
+            <select id="f-group"></select>
+          </label>
+        </div>
+        <div class="modal__foot">
+          <button class="btn" data-close>إلغاء</button>
+          <button class="btn btn--primary" id="item-save">حفظ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings drawer -->
+    <div class="modal hidden" id="settings-modal">
+      <div class="modal__backdrop" data-close></div>
+      <div class="modal__card">
+        <div class="modal__head">
+          <h3>الإعدادات</h3>
+          <button class="iconbtn" data-close>✕</button>
+        </div>
+        <div class="modal__body">
+          <label class="field">
+            <span>طريقة الظهور</span>
+            <div class="segmented" id="mode-seg">
+              <button data-mode="floating" class="seg active">نافذة عائمة دائمة</button>
+              <button data-mode="hotkey" class="seg">اختصار لوحة المفاتيح</button>
+            </div>
+            <small class="hint" id="mode-hint"></small>
+          </label>
+
+          <label class="field type-hotkey hidden">
+            <span>الاختصار</span>
+            <input id="s-hotkey" type="text" placeholder="مثال: Alt+Space أو Control+Shift+D" />
+            <small class="hint">اكتب التركيبة يدوياً: Alt / Control / Shift / Super + حرف.</small>
+          </label>
+
+          <label class="toggle">
+            <input type="checkbox" id="s-ontop" />
+            <span>تثبيت فوق كل النوافذ</span>
+          </label>
+
+          <label class="toggle">
+            <input type="checkbox" id="s-desktop" />
+            <span>إبقاء اللوحة في الخلف دائماً (طبقة سطح المكتب)</span>
+          </label>
+
+          <label class="toggle">
+            <input type="checkbox" id="s-autostart" />
+            <span>التشغيل تلقائياً عند بدء ويندوز</span>
+          </label>
+
+          <label class="toggle">
+            <input type="checkbox" id="s-clock" />
+            <span>إظهار ساعة دائرية بنمط الزجاج على اللوحة</span>
+          </label>
+
+          <label class="field">
+            <span>مسار Google Chrome</span>
+            <div class="row">
+              <input id="s-chrome" type="text" placeholder="chrome.exe" />
+              <button class="btn" id="s-chrome-detect" title="اكتشاف تلقائي">⟳</button>
+            </div>
+          </label>
+
+          <label class="field">
+            <span>اللون المميز للوحة</span>
+            <input id="s-accent" type="color" value="#7c5cff" />
+          </label>
+        </div>
+        <div class="modal__foot">
+          <button class="btn btn--ghost" id="export-btn">تصدير</button>
+          <button class="btn btn--ghost" id="import-btn">استيراد</button>
+          <button class="btn btn--primary" data-close>تم</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Context menu -->
+    <div class="ctxmenu hidden" id="ctxmenu"></div>
+
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

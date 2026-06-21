@@ -1,0 +1,14 @@
+{
+  "name": "quick-dashboard",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A lightweight, glassy desktop launcher for Windows — apps, websites, and Chrome profiles, one click away.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
