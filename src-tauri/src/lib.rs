@@ -166,6 +166,15 @@ fn pick_file(app: tauri::AppHandle, executable: bool) -> Option<String> {
 }
 
 #[tauri::command]
+fn pick_folder(app: tauri::AppHandle) -> Option<String> {
+    let (tx, rx) = mpsc::channel();
+    app.dialog().file().pick_folder(move |path| {
+        let _ = tx.send(path.map(|p| p.to_string()));
+    });
+    rx.recv().ok().flatten()
+}
+
+#[tauri::command]
 fn pick_image(app: tauri::AppHandle) -> Option<String> {
     use base64::Engine;
     let (tx, rx) = mpsc::channel();
@@ -367,6 +376,14 @@ fn quit_app(app: tauri::AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Single-instance guard MUST be the first plugin: a second launch
+        // surfaces the existing window instead of spawning a racing process.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(win) = main_window(app) {
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
@@ -391,6 +408,7 @@ pub fn run() {
             detect_chrome,
             list_chrome_profiles,
             pick_file,
+            pick_folder,
             pick_image,
             extract_icon,
             export_state,

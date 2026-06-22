@@ -31,6 +31,7 @@
           <input id="search" class="search" type="text" placeholder="ابحث عن أي شيء…" />
         </div>
         <div class="titlebar__right">
+          <button class="btn" id="btn-add-board" title="إضافة لوحة جديدة">＋ لوحة جديدة</button>
           <button class="iconbtn" id="btn-settings" title="الإعدادات">⚙</button>
           <button class="btn btn--primary" id="btn-done">تم ✓</button>
         </div>
@@ -65,6 +66,7 @@
             <div class="segmented" id="type-seg">
               <button data-type="app" class="seg active">برنامج</button>
               <button data-type="url" class="seg">موقع</button>
+              <button data-type="file" class="seg">ملف/مجلد</button>
               <button data-type="chrome" class="seg">بروفايل Chrome</button>
             </div>
           </label>
@@ -87,6 +89,16 @@
           <label class="field type-field type-url hidden">
             <span>الرابط</span>
             <input id="f-url" type="text" placeholder="https://example.com" />
+          </label>
+
+          <!-- file -->
+          <label class="field type-field type-file hidden">
+            <span>مسار الملف أو المجلد</span>
+            <div class="row">
+              <input id="f-filepath" type="text" placeholder="C:\Users\...\document.pdf أو مجلد" />
+              <button class="btn" id="browse-file">ملف…</button>
+              <button class="btn" id="browse-folder">مجلد…</button>
+            </div>
           </label>
 
           <!-- chrome -->

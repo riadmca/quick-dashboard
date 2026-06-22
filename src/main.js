@@ -26,6 +26,7 @@ let editing = null;
 let saveTimer = null;
 let currentType = "app";
 let pendingImageIcon = null;
+let pendingIsFolder = false;
 let view = "display";
 let searchTerm = "";
 
@@ -92,7 +93,22 @@ function shade(hex, p) {
   r = Math.max(0, Math.min(255, r)); g = Math.max(0, Math.min(255, g)); b = Math.max(0, Math.min(255, b));
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
 }
+function folderSvg(c, uid) {
+  const id = "fg" + String(uid || "").replace(/[^a-z0-9]/gi, "");
+  const base = (c && c.startsWith("#")) ? c : "#4f9bff";
+  const top = shade(base, 38), bot = shade(base, -28), tab = shade(base, -6);
+  return `<svg class="folder-svg" viewBox="0 0 48 42" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">`
+    + `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">`
+    + `<stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bot}"/></linearGradient></defs>`
+    + `<path d="M4 11c0-2.2 1.8-4 4-4h11.2c1.3 0 2.5.6 3.2 1.7l1.8 2.6H40c2.2 0 4 1.8 4 4v2.5H4z" fill="${tab}"/>`
+    + `<path d="M4 15.6c0-1 .8-1.9 1.9-1.9h36.2c1.1 0 1.9.9 1.9 1.9V34c0 2.2-1.8 4-4 4H8c-2.2 0-4-1.8-4-4z" fill="url(#${id})"/>`
+    + `<path d="M4 15.6c0-1 .8-1.9 1.9-1.9h36.2c1.1 0 1.9.9 1.9 1.9v2.3H4z" fill="#fff" opacity="0.28"/>`
+    + `</svg>`;
+}
 function iconMarkup(item) {
+  if (item.type === "file" && item.folder && !isImageIcon(item.icon) && !(item.icon && item.icon.trim())) {
+    return `<div class="tile__icon tile__icon--folder">${folderSvg(item.color, item.id)}</div>`;
+  }
   const bg = item.color || "var(--accent)";
   let src = null;
   if (isImageIcon(item.icon)) src = item.icon.startsWith("data:") ? item.icon : convertFileSrc(item.icon);
@@ -150,6 +166,13 @@ const RZ_HANDLES = ["n", "s", "e", "w", "ne", "nw", "se", "sw"]
   .map((d) => `<span class="resize-h resize-h--${d}" data-rz="${d}"></span>`)
   .join("");
 
+const BOARD_PALETTE = ["#ff5cab", "#ff7a59", "#ffd23f", "#36d399", "#3abff8", "#7c5cff", "#f471b5", "#9aa3b2"];
+function hexToRgba(hex, a) {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || "");
+  if (!m) return `rgba(26,28,38,${a})`;
+  return `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})`;
+}
+
 function renderBento() {
   const container = $("#bento");
   const empty = $("#empty");
@@ -172,9 +195,11 @@ function renderBento() {
       const tiles = items.map((it) => tileMarkup(it, board.id)).join("");
       const addTile = `<button class="tile tile--add" data-add-board="${board.id}"><span class="plus">＋</span><span>إضافة عنصر</span></button>`;
       const emptyCls = items.length === 0 ? " board-section--empty" : "";
+      const tintCls = board.color ? " board-section--tinted" : "";
       const L = board.layout;
-      const style = `left:${L.x}px;top:${L.y}px;width:${L.w}px;height:${L.h}px;`;
-      return `<section class="board-section${emptyCls}" id="sec-${board.id}" data-board="${board.id}" style="${style}">
+      let style = `left:${L.x}px;top:${L.y}px;width:${L.w}px;height:${L.h}px;`;
+      if (board.color) style += `--tint:${hexToRgba(board.color, 0.28)};--tint-border:${hexToRgba(board.color, 0.55)};--tint-glow:${hexToRgba(board.color, 0.38)};`;
+      return `<section class="board-section${emptyCls}${tintCls}" id="sec-${board.id}" data-board="${board.id}" style="${style}">
         <div class="board-section__head">
           <div class="board-section__titles">
             <span class="board-section__name">${esc(board.name)}</span>
@@ -457,8 +482,23 @@ function addBoard() {
 function openBoardMenu(x, y, bid) {
   if (view !== "edit") return;
   const menu = $("#ctxmenu");
-  menu.innerHTML = `<button data-c="rename">إعادة تسمية</button><button class="danger" data-c="del">حذف اللوحة</button>`;
+  const swatches = BOARD_PALETTE
+    .map((c) => `<button class="swatch" data-color="${c}" style="background:${c}" title="${c}"></button>`)
+    .join("");
+  menu.innerHTML = `<button data-c="rename">إعادة تسمية</button>`
+    + `<div class="ctx-label">لون اللوحة</div>`
+    + `<div class="ctx-palette">${swatches}<button class="swatch swatch--none" data-color="" title="بلا لون">⦸</button></div>`
+    + `<button class="danger" data-c="del">حذف اللوحة</button>`;
   placeMenu(menu, x, y);
+  $$(".swatch", menu).forEach((sw) => {
+    sw.onclick = () => {
+      closeCtx();
+      const b = getBoard(bid);
+      const c = sw.dataset.color;
+      if (c) b.color = c; else delete b.color;
+      scheduleSave(); render();
+    };
+  });
   $('[data-c="rename"]', menu).onclick = () => {
     closeCtx();
     const b = getBoard(bid); const n = prompt("اسم اللوحة:", b.name);
@@ -478,7 +518,7 @@ function openBoardMenu(x, y, bid) {
 // ---------- Launch ----------
 async function launchItem(item) {
   try {
-    if (item.type === "app") await invoke("launch_path", { path: item.path });
+    if (item.type === "app" || item.type === "file") await invoke("launch_path", { path: item.path });
     else if (item.type === "url") await invoke("open_url", { url: item.url });
     else if (item.type === "chrome") {
       if (!state.settings.chromePath) { alert("لم يتم تحديد مسار Chrome. افتح الإعدادات."); return; }
@@ -511,6 +551,7 @@ function setType(t) {
   $$("#type-seg .seg").forEach((b) => b.classList.toggle("active", b.dataset.type === t));
   $(".type-app").classList.toggle("hidden", t !== "app");
   $(".type-url").classList.toggle("hidden", t !== "url");
+  $(".type-file").classList.toggle("hidden", t !== "file");
   $(".type-chrome").classList.toggle("hidden", t !== "chrome");
   if (t === "chrome") loadProfiles();
 }
@@ -538,11 +579,13 @@ function openItemModal(iid, bid) {
   setType(item ? item.type : "app");
   $("#f-name").value = item ? item.name || "" : "";
   $("#f-path").value = item && item.type === "app" ? item.path || "" : "";
+  $("#f-filepath").value = item && item.type === "file" ? item.path || "" : "";
   $("#f-url").value = item && item.type === "url" ? item.url || "" : "";
   $("#f-chrome-url").value = item && item.type === "chrome" ? item.chromeUrl || "" : "";
   $("#f-icon").value = item && !isImageIcon(item.icon) ? item.icon || "" : "";
   $("#f-color").value = (item && item.color) || state.settings.accent || "#7c5cff";
   pendingImageIcon = item && isImageIcon(item.icon) ? item.icon : null;
+  pendingIsFolder = !!(item && item.folder);
   if (pendingImageIcon) $("#f-icon").value = "✔ صورة محددة";
   fillBoardSelect(board.id);
   if (item && item.type === "chrome") loadProfiles(item.profileDir);
@@ -567,6 +610,11 @@ async function saveItem() {
     base.url = $("#f-url").value.trim();
     if (!base.url) { alert("أدخل الرابط."); return; }
     if (!/^[a-z]+:\/\//i.test(base.url)) base.url = "https://" + base.url;
+  } else if (currentType === "file") {
+    base.path = $("#f-filepath").value.trim();
+    if (!base.path) { alert("حدّد مسار الملف."); return; }
+    base.folder = pendingIsFolder;
+    if (!base.folder && !icon) { const auto = await invoke("extract_icon", { path: base.path }).catch(() => null); if (auto) base.icon = auto; }
   } else if (currentType === "chrome") {
     base.profileDir = $("#f-profile").value || "Default";
     base.profileName = $("#f-profile").selectedOptions[0]?.textContent || base.profileDir;
@@ -671,6 +719,7 @@ function tickClock() {
 // ---------- Wire up ----------
 function bindStatic() {
   $("#btn-settings").onclick = openSettings;
+  $("#btn-add-board").onclick = () => addBoard();
   $("#btn-done").onclick = () => setView("display");
   let searchTimer = null;
   const debouncedRender = () => { clearTimeout(searchTimer); searchTimer = setTimeout(render, 120); };
@@ -695,6 +744,14 @@ function bindStatic() {
   $("#browse-path").onclick = async () => {
     const p = await invoke("pick_file", { executable: true }).catch(() => null);
     if (p) { $("#f-path").value = p; if (!$("#f-name").value.trim()) $("#f-name").value = p.split(/[\\/]/).pop().replace(/\.(exe|lnk|bat|cmd)$/i, ""); }
+  };
+  $("#browse-file").onclick = async () => {
+    const p = await invoke("pick_file", { executable: false }).catch(() => null);
+    if (p) { pendingIsFolder = false; $("#f-filepath").value = p; if (!$("#f-name").value.trim()) $("#f-name").value = p.split(/[\\/]/).pop(); }
+  };
+  $("#browse-folder").onclick = async () => {
+    const p = await invoke("pick_folder").catch(() => null);
+    if (p) { pendingIsFolder = true; $("#f-filepath").value = p; if (!$("#f-name").value.trim()) $("#f-name").value = p.replace(/[\\/]+$/, "").split(/[\\/]/).pop(); }
   };
   $("#browse-icon").onclick = async () => {
     const d = await invoke("pick_image").catch(() => null);
