@@ -40,7 +40,7 @@ The interface is right-to-left and in Arabic.
 
 <div align="center">
 
-<img src="src/assets/showcase-laptop.png" alt="Quick Dashboard boards and tiles" width="100%" />
+<img src="src/assets/showcase-desktop.png" alt="Quick Dashboard boards and tiles" width="100%" />
 
 </div>
 
